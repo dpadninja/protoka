@@ -156,7 +156,7 @@ async def create_from_torrent(request: web.Request) -> web.Response:
             if allowed_hosts and parsed.host not in allowed_hosts:
                 return error_response("'from' host is not allowed", 400)
             allow = session_of(request).settings["fetchAllowNetworks"]
-            data = await fetch_torrent(src, TORRENT_FETCH_LIMIT, allow)
+            data = await fetch_torrent(src, TORRENT_FETCH_LIMIT, allow, allowed_hosts=allowed_hosts)
         else:
             return error_response("expected 'blob' (hex) or 'from' (URL)", 400)
         ti = lt.torrent_info(data)
