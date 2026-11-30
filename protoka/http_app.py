@@ -8,12 +8,11 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 from urllib.parse import quote
 
-from yarl import URL
-
 import aiohttp
 import libtorrent as lt
 import psutil
 from aiohttp import web
+from yarl import URL
 
 from protoka import http_subtitles, logfmt
 from protoka.config import settings_options
