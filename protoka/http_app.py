@@ -8,6 +8,8 @@ from collections.abc import AsyncIterator, Awaitable, Callable
 from typing import Any
 from urllib.parse import quote
 
+from yarl import URL
+
 import aiohttp
 import libtorrent as lt
 import psutil
@@ -147,6 +149,12 @@ async def create_from_torrent(request: web.Request) -> web.Response:
             data = bytes.fromhex(blob)
         elif isinstance(src, str):
             # upstream read arbitrary local files and fetched any URL here (B4); see protoka.fetch
+            parsed = URL(src)
+            if parsed.scheme not in ("http", "https") or not parsed.host:
+                return error_response("expected 'from' to be an http(s) URL", 400)
+            allowed_hosts = session_of(request).settings.get("fetchAllowedHosts", [])
+            if allowed_hosts and parsed.host not in allowed_hosts:
+                return error_response("'from' host is not allowed", 400)
             allow = session_of(request).settings["fetchAllowNetworks"]
             data = await fetch_torrent(src, TORRENT_FETCH_LIMIT, allow)
         else:
