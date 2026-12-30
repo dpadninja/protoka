@@ -74,8 +74,14 @@ def start_seed(root: Path, top: str, files: dict[str, bytes], *, pad_files: bool
         path.write_bytes(data)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", DeprecationWarning)
+        # Build the storage by hand, in sorted order: lt.add_files walks the directory in
+        # readdir order, which depends on the filesystem — the file layout (and which files
+        # share a piece with a neighbour) then differs between machines and the boundary-piece
+        # test flakes on some runners. Sorted order is deterministic everywhere.
         fs = lt.file_storage()
-        lt.add_files(fs, str(root / top))
+        fs.set_name(Path(top).name)
+        for rel in sorted(files):
+            fs.add_file(f"{Path(top).name}/{rel}", len(files[rel]))
         flags = 0 if pad_files else lt.create_torrent.v1_only
         ct = lt.create_torrent(fs, PIECE_SIZE, flags=flags)
         lt.set_piece_hashes(ct, str(root))
