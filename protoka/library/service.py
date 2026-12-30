@@ -327,7 +327,7 @@ class LibraryService:
 
     def _prefetch_remaining(self, e: Engine, target: Prefetch) -> int:
         progress = e.handle.file_progress()
-        return sum(max(0, e.files[fi]["length"] - progress[fi]) for fi in target.files)  # type: ignore[index]
+        return sum(max(0, e.files[fi]["length"] - progress[fi]) for fi in target.files)  # type: ignore[index, misc]
 
     # -- eviction ---------------------------------------------------------------------------------
     async def _evict(self, views: list[TorrentView], states: dict[str, State]) -> None:
