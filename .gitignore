@@ -3,3 +3,7 @@
 .idea/
 dist/
 __pycache__/
+.zshrc
+.profile
+.local/
+.config/
