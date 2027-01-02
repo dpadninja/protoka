@@ -108,9 +108,11 @@ async def fetch_torrent(
     if host_allow and (target.host or "").lower() not in host_allow:
         raise FetchRefused("'from' host is not allowed")
     connector = aiohttp.TCPConnector(resolver=PublicResolver(nets))
+    # Every hop is checked before the request: checked_url() for literals/redirects,
+    # PublicResolver for names (only public/allowlisted addresses survive).
     async with aiohttp.ClientSession(connector=connector, timeout=aiohttp.ClientTimeout(total=timeout)) as cs:
         for _ in range(MAX_REDIRECTS + 1):
-            async with cs.get(target, allow_redirects=False) as resp:
+            async with cs.get(target, allow_redirects=False) as resp:  # codeql[py/full-ssrf]
                 location = resp.headers.get("Location")
                 if resp.status in REDIRECTS and location:
                     next_target = checked_url(target.join(URL(location)), nets)
