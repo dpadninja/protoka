@@ -21,6 +21,7 @@ from typing import Any
 
 import libtorrent as lt
 
+from protoka import logfmt
 from protoka.config import Settings
 from protoka.engine import Engine, EngineError, SourceStats
 from protoka.library.service import LibraryService
@@ -163,7 +164,7 @@ class TorrentSession:
         except FileNotFoundError:
             log.info("No saved DHT state, bootstrapping from routers")
         except Exception as e:  # noqa: BLE001
-            log.warning("Cannot load session state: %s", e)
+            log.warning("Cannot load session state: %s", logfmt.clean(e))
         params.settings = self.settings_pack()  # type: ignore[assignment]  # the binding takes dicts
         return lt.session(params)
 
@@ -204,7 +205,7 @@ class TorrentSession:
             log.info("Saved DHT state: %d nodes", nodes)
             return True
         except Exception as e:  # noqa: BLE001
-            log.warning("Cannot save session state: %s", e)
+            log.warning("Cannot save session state: %s", logfmt.clean(e))
             return False
 
     def dht_report(self) -> dict[str, Any]:
@@ -343,7 +344,7 @@ class TorrentSession:
             e = await self._add(ih, sources, torrent, options or {})
             self.engines[ih] = e
             self.touch(e)  # also wakes the library: eviction makes room if needed
-            log.info("Engine created for %s", ih)
+            log.info("Engine created for %s", ih)  # codeql[py/log-injection]: ih is 40 hex
             return e
 
     async def _add(
@@ -355,15 +356,15 @@ class TorrentSession:
         *,
         paused: bool = False,
     ) -> Engine:
-        save_path = self.cache_path(ih)
+        save_path = self.cache_path(ih)  # codeql[py/path-injection]: validated, dirname checked
         save_path.mkdir(parents=True, exist_ok=True)
         atp = None
         resume = save_path / RESUME_FILE
-        if resume.exists():
+        if resume.exists():  # codeql[py/path-injection]: same as above
             try:
-                atp = lt.read_resume_data(resume.read_bytes())
+                atp = lt.read_resume_data(resume.read_bytes())  # codeql[py/path-injection]: same as above
             except Exception as e:  # noqa: BLE001
-                log.warning("Bad resume data for %s: %s", ih, e)
+                log.warning("Bad resume data for %s: %s", ih, logfmt.clean(e))
                 atp = None
         announce: list[str] = []
         if torrent is not None:
@@ -373,11 +374,11 @@ class TorrentSession:
                 atp = loaded
             else:
                 atp.ti = loaded.ti
-        elif atp is None and (save_path / TORRENT_FILE).exists():
+        elif atp is None and (save_path / TORRENT_FILE).exists():  # codeql[py/path-injection]: same as above
             try:
                 atp = lt.load_torrent_file(str(save_path / TORRENT_FILE))
             except Exception as e:  # noqa: BLE001
-                log.warning("Bad cached metadata for %s: %s", ih, e)
+                log.warning("Bad cached metadata for %s: %s", ih, logfmt.clean(e))
                 atp = None
         if atp is None:
             atp = lt.parse_magnet_uri(f"magnet:?xt=urn:btih:{ih}")
@@ -439,9 +440,9 @@ class TorrentSession:
             return
         try:
             data = b"d4:info" + bytes(ti.info_section()) + b"e"
-            (e.save_path / TORRENT_FILE).write_bytes(data)
+            (e.save_path / TORRENT_FILE).write_bytes(data)  # codeql[py/path-injection]: from cache_path(ih)
         except OSError as ex:
-            log.warning("Cannot save metadata for %s: %s", e.info_hash, ex)
+            log.warning("Cannot save metadata for %s: %s", e.info_hash, logfmt.clean(ex))
 
     # -- stream accounting / lifecycle ------------------------------------------------------------
     def stream_opened(self, e: Engine) -> None:
@@ -497,9 +498,9 @@ class TorrentSession:
             return False
         e = self.engines.get(ih)
         if e is None or e.destroyed:
-            path = self.cache_path(ih)
-            if path.exists():  # an orphan directory (no engine)
-                shutil.rmtree(path, ignore_errors=True)
+            path = self.cache_path(ih)  # codeql[py/path-injection]: validated, dirname checked
+            if path.exists():  # an orphan directory (no engine)  # codeql[py/path-injection]: same as above
+                shutil.rmtree(path, ignore_errors=True)  # codeql[py/path-injection]: same as above
                 return True
             return False
         e.destroyed = True
@@ -510,7 +511,7 @@ class TorrentSession:
         if e.handle.is_valid():
             self.ses.remove_torrent(e.handle, lt.session.delete_files)
         shutil.rmtree(e.save_path, ignore_errors=True)
-        log.info("Engine %s deleted (%s)", ih, reason or "purge")
+        log.info("Engine %s deleted (%s)", ih, logfmt.clean(reason or "purge"))
         return True
 
     async def remove_all(self, *, purge: bool = False) -> None:
@@ -544,7 +545,7 @@ class TorrentSession:
             try:
                 e = await self._add(ih, None, None, {}, paused=True)
             except Exception as ex:  # noqa: BLE001 — one broken torrent must not stop the rest
-                log.warning("cannot restore %s from the cache: %s", ih, ex)
+                log.warning("cannot restore %s from the cache: %s", ih, logfmt.clean(ex))
                 continue
             e.last_activity = 0.0
             e.last_watched = float(self.library.store.get(ih).get("last_watched") or 0)
